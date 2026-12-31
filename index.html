@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="sw"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Weccy Cosmetics</title>
-<style>body{margin:0}[hidden]{display:none!important}</style>
+<style>body{margin:0}img{max-width:100%;height:auto;min-width:0}#iOut{grid-template-columns:minmax(0,1fr)}[hidden]{display:none!important}</style>
 <style>
 /* One column, phone first: summary band, then the working panel, tabs fixed at the bottom */
 :root{--bg:#f6f3f7;--card:#fff;--fg:#241a26;--mute:#6f6273;--line:#e2d9e5;--brand:#6b1e5c;--on:#fff;--soft:#f1e3ee;--good:#1d7a50;--bad:#b3273f}
@@ -107,6 +107,32 @@ nav button[aria-current="page"]{color:var(--brand);background:var(--soft)}
     <div id="custs"></div>
   </section>
 
+  <section id="t-ankara" hidden>
+    <h2>Quotation au Invoice</h2>
+    <p class="mute">Hii haipunguzi stoo wala haiongezi deni. Mteja akinunua, rekodi mauzo kwenye "Uza".</p>
+    <form id="ia" class="card">
+      <label>Bidhaa<select id="iProd" required></select></label>
+      <div class="two"><label>Idadi<input id="iQty" type="number" min="1" value="1" required inputmode="numeric"></label>
+      <label>Bei, kimoja<input id="iPrice" type="number" min="0" required inputmode="numeric"></label></div>
+      <button>Ongeza bidhaa</button>
+    </form>
+    <div id="iItems"></div>
+    <form id="if" class="card">
+      <label>Aina<select id="iType"><option value="QUOTATION">Quotation (makadirio ya bei)</option><option value="INVOICE">Invoice (ankara ya malipo)</option></select></label>
+      <div class="two"><label>Jina la mteja<input id="iName" required maxlength="50"></label>
+      <label>Simu ya mteja<input id="iPhone" type="tel" maxlength="20"></label></div>
+      <div class="two"><label>Gharama ya usafiri<input id="iShip" type="number" min="0" inputmode="numeric" placeholder="0"></label>
+      <label>Simu ya duka<input id="iShop" type="tel" maxlength="20"></label></div>
+      <label>Namna ya kulipa<input id="iPay" maxlength="90" placeholder="Mfano: M-Pesa 07XX, jina"></label>
+      <button class="main">Tengeneza</button>
+    </form>
+    <div id="iOut" class="stack" hidden>
+      <img id="iImg" alt="Hati iliyotengenezwa">
+      <button class="main" id="iSend">Tuma kwa mteja</button>
+      <p class="mute">Kama kitufe hakifanyi kazi, bonyeza na ushikilie picha, uihifadhi, kisha uitume.</p>
+    </div>
+  </section>
+
   <section id="t-orodha" hidden>
     <h2>Orodha ya bei kwa wateja</h2>
     <p class="mute">Nakili na utume kwenye WhatsApp au Status. Ina bidhaa zilizopo tu, bila bei ya kununua wala kumbukumbu zako. Mteja anakutumia ujumbe kuagiza, nawe unarekodi kwenye "Uza".</p>
@@ -115,7 +141,7 @@ nav button[aria-current="page"]{color:var(--brand);background:var(--soft)}
 </main>
 <div id="msg" hidden role="alert"></div>
 <nav hidden>
-  <button data-t="leo" aria-current="page">Leo</button><button data-t="uza">Uza</button><button data-t="stoo">Stoo</button><button data-t="wateja">Wateja</button><button data-t="orodha">Orodha</button>
+  <button data-t="leo" aria-current="page">Leo</button><button data-t="uza">Uza</button><button data-t="stoo">Stoo</button><button data-t="wateja">Wateja</button><button data-t="ankara">Ankara</button><button data-t="orodha">Orodha</button>
 </nav>
 <script type="module">
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/12.6.0/firebase-app.js';
@@ -127,7 +153,7 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const tsh=n=>(n<0?'−':'')+'TSh '+Math.abs(Math.round(n||0)).toLocaleString('en-US');
 const dayKey=(d=new Date())=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
 const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
-let P=[],C=[],E=[],K={},cart=[],editing=null,busy=false,timer,db,auth,me='',owner=false,stockist=false,unsubs=[];
+let lines=[],doc_=null,P=[],C=[],E=[],K={},cart=[],editing=null,busy=false,timer,db,auth,me='',owner=false,stockist=false,unsubs=[];
 let ready={};
 const isReady=()=>!!me&&(owner?['p','c','e','k']:['p','c']).every(k=>ready[k]);
 const costAt=(pid,t)=>{const h=(K[pid]&&K[pid].h)||[];const x=h.filter(v=>v.at<=t).pop()||h[0];return x?x.buy:0};
@@ -170,6 +196,8 @@ function render(){
   $('cart').innerHTML=cart.length?cart.map((i,n)=>`<div class="row"><div>${i.qty} × ${esc(i.name)}<div class="mute">${tsh(i.qty*i.price)}</div></div><button class="small" data-drop="${n}">Ondoa</button></div>`).join('')+`<div class="row"><strong>Jumla</strong><span class="num">${tsh(total)}</span></div>`:'<p class="mute">Kikapu ni tupu.</p>';
   $('fs').hidden=!cart.length;
 
+  options($('iProd'),'<option value="">Chagua bidhaa</option>'+P.map(p=>`<option value="${p.id}">${esc(p.name)}</option>`).join(''));
+  drawLines();
   const q=$('pFind').value.toLowerCase();
   $('worth').textContent='Thamani ya stoo kwa bei ya kununua: '+tsh(P.reduce((s,p)=>s+p.qty*costAt(p.id,Date.now()),0));
   if(!$('prods').contains(document.activeElement)||document.activeElement.tagName!=='INPUT')
@@ -257,6 +285,58 @@ document.addEventListener('click',async e=>{
 });
 $('copy').onclick=async()=>{try{await navigator.clipboard.writeText($('list').value);say('Imenakiliwa')}catch(e){$('list').select();say('Bonyeza na ushikilie maandishi kisha unakili')}};
 
+const lineSum=()=>lines.reduce((s,i)=>s+i.qty*i.price,0);
+function drawLines(){
+  $('iItems').innerHTML=lines.length?lines.map((i,n)=>`<div class="row"><div>${i.qty} × ${esc(i.name)}<div class="mute">${tsh(i.qty*i.price)}</div></div><button type="button" class="small" data-out="${n}">Ondoa</button></div>`).join('')+`<div class="row"><strong>Jumla ya bidhaa</strong><span class="num">${tsh(lineSum())}</span></div>`:'<p class="mute">Bado hujaongeza bidhaa.</p>';
+}
+const stale=()=>{doc_=null;$('iOut').hidden=true};
+function wrap(x,text,width){
+  const out=[];let line='';
+  for(const word of String(text).split(/\s+/)){
+    for(const ch of (line?' ':'')+word){if(x.measureText(line+ch).width>width&&line){const cut=line.lastIndexOf(' ');if(cut>0&&ch!==' '){out.push(line.slice(0,cut));line=line.slice(cut+1)}else{out.push(line);line=''}}line+=ch}
+  }
+  if(line.trim())out.push(line.trim());return out;
+}
+function paint(d){
+  const c=document.createElement('canvas'),x=c.getContext('2d'),W=1080,M=60;
+  const font=(n,b)=>x.font=(b?'700 ':'400 ')+n+'px sans-serif';
+  font(32);const rows=d.items.map(i=>({...i,t:wrap(x,i.name,520)}));font(30);const pay=d.pay?wrap(x,d.pay,W-2*M):[];
+  c.width=W;c.height=700+rows.reduce((s,r)=>s+r.t.length*42+44,0)+(d.ship?60:0)+(pay.length?70+pay.length*42:0);
+  x.fillStyle='#fff';x.fillRect(0,0,W,c.height);x.fillStyle='#6b1e5c';x.fillRect(0,0,W,180);
+  const t=(s,px,py,n,b,col,al)=>{font(n,b);x.fillStyle=col||'#241a26';x.textAlign=al||'left';x.fillText(s,px,py)};
+  t('WECCY COSMETICS',M,90,56,true,'#fff');if(d.shop)t('Simu: '+d.shop,M,142,30,false,'#fff');
+  t(d.type,M,260,48,true,'#6b1e5c');t('Na. '+d.no,W-M,240,28,false,'#6f6273','right');t('Tarehe: '+d.date,W-M,280,28,false,'#6f6273','right');
+  t('Kwa: '+d.name,M,336,34,true);if(d.phone)t('Simu: '+d.phone,M,380,30,false,'#6f6273');
+  let y=450;const rule=()=>{x.fillStyle='#e2d9e5';x.fillRect(M,y,W-2*M,2)};
+  t('Bidhaa',M,y-12,28,true,'#6f6273');t('Jumla',W-M,y-12,28,true,'#6f6273','right');rule();
+  for(const r of rows){
+    y+=50;r.t.forEach((l,n)=>t(l,M,y+n*42,32));t(tsh(r.qty*r.price),W-M,y,32,false,null,'right');
+    y+=(r.t.length-1)*42+38;t(r.qty+' × '+tsh(r.price),M,y,26,false,'#6f6273');y+=18;rule();
+  }
+  if(d.ship){y+=50;t('Usafiri',M,y,32);t(tsh(d.ship),W-M,y,32,false,null,'right')}
+  y+=80;t('JUMLA KUU',M,y,40,true);t(tsh(d.total),W-M,y,44,true,'#6b1e5c','right');
+  if(pay.length){y+=70;t('Namna ya kulipa:',M,y,30,true);pay.forEach(l=>{y+=42;t(l,M,y,30)})}
+  y+=80;t(d.type==='QUOTATION'?'Bei zinaweza kubadilika. Karibu sana!':'Asante kwa kununua kwetu!',W/2,y,28,false,'#6f6273','center');
+  return c;
+}
+['shop','pay'].forEach(k=>{try{$(k==='shop'?'iShop':'iPay').value=localStorage.getItem('weccy-'+k)||''}catch(e){}});
+$('iProd').onchange=()=>{const p=P.find(x=>x.id===$('iProd').value);$('iPrice').value=p?p.sell:''};
+$('ia').onsubmit=e=>{e.preventDefault();
+  const p=P.find(x=>x.id===$('iProd').value),qty=Math.floor(+$('iQty').value);if(!p||qty<1)return;
+  lines.push({name:p.name,qty,price:owner?+$('iPrice').value:p.sell});stale();$('ia').reset();drawLines()};
+$('iItems').onclick=e=>{const n=e.target.dataset.out;if(n===undefined)return;lines.splice(+n,1);stale();drawLines()};
+$('if').oninput=stale;
+$('if').onsubmit=e=>{e.preventDefault();
+  if(!lines.length)return say('Ongeza bidhaa kwanza.');
+  const n=new Date(),two=v=>String(v).padStart(2,'0'),ship=+$('iShip').value||0;
+  const d={type:$('iType').value,no:'WC-'+dayKey(n).replace(/-/g,'').slice(2)+'-'+two(n.getHours())+two(n.getMinutes())+two(n.getSeconds()),date:two(n.getDate())+'/'+two(n.getMonth()+1)+'/'+n.getFullYear(),
+    name:$('iName').value.trim(),phone:$('iPhone').value.trim(),shop:$('iShop').value.trim(),pay:$('iPay').value.trim(),ship,items:[...lines],total:lineSum()+ship};
+  try{localStorage.setItem('weccy-shop',d.shop);localStorage.setItem('weccy-pay',d.pay)}catch(x){}
+  const c=paint(d);
+  c.toBlob(b=>{doc_=new File([b],d.type.toLowerCase()+'-'+d.no+'.png',{type:'image/png'});$('iImg').src=c.toDataURL();$('iOut').hidden=false;$('iOut').scrollIntoView()},'image/png')};
+$('iSend').onclick=async()=>{if(!doc_)return;
+  if(navigator.canShare&&navigator.canShare({files:[doc_]})){try{await navigator.share({files:[doc_]})}catch(e){if(e.name!=='AbortError')say('Bonyeza na ushikilie picha uihifadhi.')}return}
+  const a=document.createElement('a');a.href=URL.createObjectURL(doc_);a.download=doc_.name;a.click();say('Imepakuliwa. Itume kutoka Downloads.')};
 function show(t){
   document.querySelectorAll('section').forEach(s=>s.hidden=s.id!=='t-'+t);
   document.querySelectorAll('nav button').forEach(b=>b.dataset.t===t?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
@@ -268,7 +348,7 @@ function listen(q,key,set){
   e=>{ready[key]=false;$('status').textContent=e.code==='permission-denied'?'Akaunti hii haijaruhusiwa. Mwambie mmiliki.':'Imeshindikana kupakia. Angalia intaneti.';lock()}));
 }
 onAuthStateChanged(auth,async u=>{
-  unsubs.forEach(f=>f());unsubs=[];P=[];C=[];E=[];K={};cart=[];ready={};owner=false;stockist=false;$('prods').innerHTML='';me=u?u.email:'';
+  unsubs.forEach(f=>f());unsubs=[];P=[];C=[];E=[];K={};cart=[];ready={};owner=false;lines=[];stale();$('if').reset();['shop','pay'].forEach(k=>{try{$(k==='shop'?'iShop':'iPay').value=localStorage.getItem('weccy-'+k)||''}catch(e){}});stockist=false;$('prods').innerHTML='';me=u?u.email:'';
   $('login').hidden=!!u;$('out').hidden=!u;document.querySelector('nav').hidden=true;
   document.querySelectorAll('section').forEach(s=>s.hidden=true);
   if(!u){$('status').textContent='Ingia kwa email na nenosiri lako.';return}
@@ -276,10 +356,10 @@ onAuthStateChanged(auth,async u=>{
   try{await getDocs(query(collection(db,'costs'),limit(1)));owner=true}
   catch(e){if(e.code!=='permission-denied'){$('status').textContent='Imeshindikana kuunganisha. Angalia intaneti kisha fungua tena.';return}}
   stockist=!owner&&me==='jeniphermwanyemba@gmail.com';
-  document.querySelectorAll('nav button').forEach(b=>b.hidden=!owner&&!['uza','wateja',...(stockist?['stoo']:[])].includes(b.dataset.t));
+  document.querySelectorAll('nav button').forEach(b=>b.hidden=!owner&&!['uza','wateja','ankara',...(stockist?['stoo']:[])].includes(b.dataset.t));
   ['pTitle','fp','worth'].forEach(i=>$(i).hidden=!owner);
   document.querySelector('nav').hidden=false;
-  $('sPrice').readOnly=!owner;$('cDebt').parentElement.hidden=!owner;
+  $('sPrice').readOnly=$('iPrice').readOnly=!owner;$('cDebt').parentElement.hidden=!owner;
   show(owner?'leo':'uza');
   listen(collection(db,'products'),'p',v=>P=v.sort((a,b)=>a.name.localeCompare(b.name)));
   listen(collection(db,'customers'),'c',v=>C=v);
